@@ -33,7 +33,7 @@ except Exception:  # pragma: no cover
 RAZON_SOCIAL = "SERVICIOS Y PRODUCTOS PARA BEBIDAS REFRESCANTES S.R.L"
 RAZON_CLAVE = "SERVICIOS Y PRODUCTOS PARA BEBIDAS REFRESCANTES"
 CUIT = "30-67773730-8"
-DIRECCIONES_BL = ["LUIS VIALE 2045", "VEDIA 4090"]
+DIRECCIONES_BL = ["LUIS VIALE 2045", "VEDIA 4090", "PUENTE DEL INCA"]
 INCOTERMS = ["EXW", "FCA", "CPT", "CIP", "DAP", "FOB", "CFR", "CIF"]
 DIAS_MIN_VENCIMIENTO = 25
 
@@ -61,12 +61,12 @@ SCHEMAS = {
         "campos": {
             "numero_factura": "número de factura/invoice",
             "fecha_factura": "fecha de la factura",
-            "po": "número de orden de compra / PO",
-            "incoterm": "incoterm informado (ej. FOB, CIF) o null si no figura",
+            "po": "número de orden de compra / PO / Order No. / STO (el que identifica el pedido del cliente)",
+            "incoterm": "incoterm informado (ej. FCA, CPT, FOB); puede estar entre paréntesis junto al monto total, ej. \"Monto total (CPT)\"; null si no figura",
             "forma_pago": "forma de pago / payment terms o null si no figura",
             "moneda": "moneda / currency o null si no figura",
             "vendedor_razon_social": "vendedor / seller / exportador",
-            "vendedor_direccion": "dirección del vendedor",
+            "vendedor_direccion": "dirección del vendedor (incluí la sucursal/planta si figura) o null si no figura",
             "comprador_razon_social": "comprador / buyer / consignatario / sold to",
             "comprador_cuit": "CUIT/tax id del comprador",
             "comprador_direccion": "dirección del comprador",
@@ -75,6 +75,7 @@ SCHEMAS = {
             "peso_bruto_kg": "peso BRUTO total en kg si figura, tal cual impreso, o null",
             "peso_neto_kg": "peso NETO total en kg si figura, tal cual impreso, o null",
             "valor_total": "valor total de la factura, tal cual impreso",
+            "valor_mercaderia": "valor de las mercaderías SIN fletes ni otros cargos (suma de las líneas de detalle), tal cual impreso, o null",
             "codigo_item": "código de ítem del CLIENTE: número de 6-8 dígitos que acompaña a \"Coca Cola spec.\" (ej. 1003135). NO es el código de artículo/abreviatura del proveedor (ej. 006062-0003). null si no figura",
             "contrato": "número de contrato si figura o null",
         },
@@ -83,6 +84,9 @@ SCHEMAS = {
         "desc": "Packing List",
         "campos": {
             "numero_packing": "número de packing list",
+            "numero_factura": "número de factura/invoice que menciona el packing, o null",
+            "bultos_total": "cantidad total de bultos/paquetes/pallets (número) o null",
+            "peso_neto_kg": "peso neto TOTAL en kg, tal cual impreso, o null",
             "cliente_razon_social": "cliente / consignatario / customer / consignee",
             "cliente_cuit": "CUIT/tax id del cliente",
             "po": "número de orden / PO",
@@ -107,6 +111,7 @@ SCHEMAS = {
             "importador_direccion": "dirección del importador",
             "denominacion_mercaderias": "denominación de las mercaderías, concatenada",
             "peso_o_cantidad": "peso o cantidad informado, tal cual impreso",
+            "ncm": "código NCM/arancelario de la mercadería o null",
             "valor_fob": "valor FOB, tal cual impreso",
             "declaracion_factura_numero": "número de factura mencionado en la declaración de origen",
             "declaracion_factura_fecha": "fecha de factura mencionada en la declaración de origen",
@@ -124,6 +129,59 @@ SCHEMAS = {
         },
     },
 }
+
+SCHEMAS.update({
+    "certificado_mercosur": {
+        "desc": "Certificado de origen MERCOSUR (Certificado de Origem MERCOSUL)",
+        "campos": {
+            "exportador_razon_social": "campo 1 Produtor Final ou Exportador: razón social",
+            "exportador_direccion": "campo 1: dirección del exportador",
+            "importador_razon_social": "campo 2 Importador: razón social",
+            "importador_direccion": "campo 2: dirección del importador",
+            "descripcion_productos": "campo 7 Descrição dos produtos, concatenada",
+            "peso_liquido_cantidad": "campo 8 Peso Líquido ou Quantidade, tal cual impreso",
+            "valor": "campo 9 Valor, tal cual impreso",
+            "factura_numero": "campo 4 Fatura Comercial: Número",
+            "factura_fecha": "campo 4 Fatura Comercial: Data",
+            "ncm": "campo 6 código NCM",
+        },
+    },
+    "transporte_terrestre": {
+        "desc": "CRT (Carta de Porte Internacional por carretera)",
+        "campos": {
+            "destinatario_razon_social": "campo 4 Nombre y domicilio del destinatario: razón social",
+            "destinatario_cuit": "campo 4: CUIT o null",
+            "destinatario_direccion": "campo 4: dirección",
+            "consignatario_razon_social": "campo 6 consignatario: razón social",
+            "consignatario_cuit": "campo 6: CUIT o null",
+            "consignatario_direccion": "campo 6: dirección",
+            "notificar_razon_social": "campo 9 Notificar a: razón social",
+            "notificar_cuit": "campo 9: CUIT o null",
+            "notificar_direccion": "campo 9: dirección",
+            "peso_bruto_kg": "campo 12 peso bruto en kg (PB), tal cual impreso",
+            "peso_neto_kg": "peso neto en kg (PN) si figura, tal cual impreso, o null",
+            "descripcion_mercaderia": "campo 11: descripción de la mercadería (sin sellos ni contenedores), concatenada",
+            "ncm": "partida arancelaria / NCM que figura en el campo 11, o null",
+            "incoterm": "campo 14 Valor: incoterm (ej. CPT, FCA)",
+            "moneda": "campo 14 Moneda",
+            "valor": "campo 14 Valor (importe), tal cual impreso",
+        },
+    },
+    "transporte_aereo": {
+        "desc": "Guía aérea (AWB / HAWB)",
+        "campos": {
+            "consignee_razon_social": "Consignee's Name and Address: razón social (tal cual, aunque esté cortada)",
+            "consignee_cuit": "CUIT del consignee o null",
+            "consignee_direccion": "dirección del consignee",
+            "incoterm": "Optional Shipping Information: incoterm (ej. FCA)",
+            "piezas": "No. of Pieces RCP (número)",
+            "gross_weight_kg": "Gross Weight total, tal cual impreso",
+            "naturaleza_mercaderia": "texto completo de Nature and Quantity of Goods",
+            "po": "número de PO que figura en Nature and Quantity of Goods, o null",
+            "ncm": "HS code / PA / NCM que figura en Nature and Quantity of Goods, o null",
+        },
+    },
+})
 
 # ----------------------------------------------------------------------------
 # Utilidades de texto / números / fechas
@@ -306,13 +364,13 @@ def lbl(base, num):
     return f"{base} {num}" if num else base
 
 
-def buscar_factura(facs, po=None, numero=None):
+def buscar_factura(facs, po=None, numero=None, unica=True):
     for f in facs:
         if numero and id_match(numero, f.get("numero_factura")):
             return f
         if po and id_match(po, f.get("po")):
             return f
-    return None
+    return facs[0] if (unica and len(facs) == 1) else None
 
 
 def sin_factura(r, d, controles, hay_facturas, po=None):
@@ -322,14 +380,46 @@ def sin_factura(r, d, controles, hay_facturas, po=None):
         (r.na if not hay_facturas else lambda *a: r.err(a[0], a[1], "", "", a[2]))(d, c, motivo)
 
 
-def razon_ok(nombre, texto=None, usar_texto=False):
-    """Razón social completa; en packing/factura (2 columnas) se acepta si todas las palabras están en el texto."""
-    if RAZON_CLAVE in norm(nombre):
-        return True
+def typos_razon(texto):
+    """Palabras mal escritas JUNTO al nombre de la empresa (ej. PRODCUTOS); solo mira el entorno del nombre, no todo el texto."""
+    claves = [w for w in RAZON_CLAVE.split() if w not in STOP]
+    toks = norm(texto).split()
+    out = []
+    for i, t in enumerate(toks):
+        if len(t) < 6 or SequenceMatcher(None, t, "SERVICIOS").ratio() < 0.85:
+            continue
+        ventana = toks[i:i + 8]
+        for w in claves:
+            if w in ventana:
+                continue
+            for u in ventana:
+                if u.isalpha() and len(u) >= 5 and not (u.startswith(w) or w.startswith(u)) and SequenceMatcher(None, u, w).ratio() >= 0.8:
+                    msg = f"'{u}' en vez de '{w}'"
+                    if msg not in out:
+                        out.append(msg)
+    return out
+
+
+def razon_motivo(nombre, texto=None, usar_texto=False):
+    """'' si está bien; si no, el motivo. En packing/factura (2 columnas) acepta un nombre cortado en un renglón si el resto está en el texto."""
+    msg = "No figura SERVICIOS Y PRODUCTOS PARA BEBIDAS REFRESCANTES S.R.L (razón social incompleta o mal escrita)." if nombre else "No se encontró razón social."
     if usar_texto and texto:
+        t = typos_razon(texto)
+        if t:
+            return "Posible error de tipeo en la razón social: " + ", ".join(t) + "."
+    nom = norm(nombre)
+    if RAZON_CLAVE in nom:
+        return ""
+    if usar_texto and texto and nom and RAZON_CLAVE.startswith(nom):
         tk = tokens(texto)
-        return all(w in tk for w in RAZON_CLAVE.split() if w not in STOP)
-    return False
+        resto = [w for w in RAZON_CLAVE.split() if w not in STOP and w not in nom.split()]
+        if all(w in tk for w in resto):
+            return ""
+    return msg
+
+
+def razon_ok(nombre, texto=None, usar_texto=False):
+    return razon_motivo(nombre, texto, usar_texto) == ""
 
 
 def cuit_ok(cuit, texto=None):
@@ -337,14 +427,14 @@ def cuit_ok(cuit, texto=None):
 
 
 def es_consignatario_ok(r, doc, nombre, cuit, direccion=None, exigir_dir=False, texto=None, usar_texto=False):
-    r.check(doc, "Razón social del consignatario/comprador", nombre, RAZON_SOCIAL, razon_ok(nombre, texto, usar_texto),
-            "No figura SERVICIOS Y PRODUCTOS PARA BEBIDAS REFRESCANTES S.R.L (razón social incompleta o mal escrita)." if nombre else "No se encontró razón social.")
+    mot = razon_motivo(nombre, texto, usar_texto)
+    r.check(doc, "Razón social del consignatario/comprador", nombre, RAZON_SOCIAL, mot == "", mot)
     r.check(doc, "CUIT", cuit, CUIT, cuit_ok(cuit, texto),
             "No figura el CUIT 30-67773730-8." if cuit else "No figura CUIT.")
     if exigir_dir:
         ok = any(d in norm(direccion) for d in DIRECCIONES_BL)
-        r.check(doc, "Dirección del consignatario", direccion, "Luis Viale 2045 o Vedia 4090", ok,
-                "La dirección no es Luis Viale 2045 ni Vedia 4090." if direccion else "No se encontró dirección.")
+        r.check(doc, "Dirección del consignatario", direccion, "Luis Viale 2045, Vedia 4090 o Puente del Inca", ok,
+                "La dirección no es Luis Viale 2045, Vedia 4090 ni Puente del Inca." if direccion else "No se encontró dirección.")
 
 
 def reglas_transporte_maritimo(r, bl, facs, packs):
@@ -419,7 +509,7 @@ def reglas_factura(r, f):
         r.check(d, ctrl, f.get(key), "Debe figurar", bool(str(f.get(key) or "").strip()), msg)
     r.check(d, "Comprador: razón social", f.get("comprador_razon_social"), RAZON_SOCIAL,
             razon_ok(f.get("comprador_razon_social"), f.get("_texto"), True),
-            "El comprador no es SERVICIOS Y PRODUCTOS PARA BEBIDAS REFRESCANTES S.R.L (revisar ortografía).")
+            razon_motivo(f.get("comprador_razon_social"), f.get("_texto"), True) or "El comprador no es SERVICIOS Y PRODUCTOS PARA BEBIDAS REFRESCANTES S.R.L.")
     r.check(d, "Comprador: CUIT", f.get("comprador_cuit"), CUIT, cuit_ok(f.get("comprador_cuit"), f.get("_texto")),
             "No figura el CUIT 30-67773730-8 del comprador.")
 
@@ -431,7 +521,8 @@ def reglas_packing(r, p, fac, hay):
         sin_factura(r, d, ["PO vs Factura", "Descripción vs Factura"], hay, p.get("po"))
         return
     r.check(d, "PO vs Factura " + show(fac.get("numero_factura")), p.get("po"), fac.get("po"),
-            bool(p.get("po")) and id_match(p.get("po"), fac.get("po")), "No figura PO." if not p.get("po") else "La PO no coincide con la factura.")
+            bool(p.get("po")) and id_match(p.get("po"), fac.get("po")),
+            "No figura PO en el packing." if not p.get("po") else "La PO no coincide con la factura.")
     ok, mot = desc_check(p.get("descripcion_producto"), fac.get("descripcion_producto"))
     r.check(d, "Descripción vs Factura", p.get("descripcion_producto"), fac.get("descripcion_producto"), ok, mot)
 
@@ -459,56 +550,182 @@ def reglas_coa(r, c, fac, hay):
                 venc > limite, f"Vence el {venc:%d/%m/%Y}: dentro de los próximos {DIAS_MIN_VENCIMIENTO} días (o ya vencido).")
 
 
-def reglas_certificado_naladisa(r, c, fac, hay):
-    d = lbl(DOCS["certificado"] + " (NALADISA)", c.get("declaracion_factura_numero"))
+CERT_MAP = {
+    "NALADISA": dict(titulo="Certificado de origen (NALADISA)", exp_n="exportador_razon_social", exp_d="exportador_direccion",
+                     imp_n="importador_razon_social", imp_d="importador_direccion", desc="denominacion_mercaderias",
+                     cant="peso_o_cantidad", valor="valor_fob", fnum="declaracion_factura_numero", ffecha="declaracion_factura_fecha",
+                     l_cant="Peso o cantidad vs Factura", l_valor="Valor FOB vs Factura", l_desc="Denominación vs Factura",
+                     l_fnum="Declaración: número de factura", l_ffecha="Declaración: fecha de factura"),
+    "Mercosur": dict(titulo="Certificado de origen (MERCOSUR)", exp_n="exportador_razon_social", exp_d="exportador_direccion",
+                     imp_n="importador_razon_social", imp_d="importador_direccion", desc="descripcion_productos",
+                     cant="peso_liquido_cantidad", valor="valor", fnum="factura_numero", ffecha="factura_fecha",
+                     l_cant="Peso líquido o cantidad vs Factura", l_valor="Valor vs Factura", l_desc="Descripción de los productos vs Factura",
+                     l_fnum="Factura comercial: número", l_ffecha="Factura comercial: fecha"),
+}
+
+
+def cert_fnum(c):
+    return c.get("declaracion_factura_numero") or c.get("factura_numero")
+
+
+def dir_check(r, d, ctrl, a, b, motivo):
+    if not str(b or "").strip():
+        r.na(d, ctrl, "No verificable: la factura no detalla esta dirección.")
+        return
+    ok, _ = desc_match(a, b, 0.6)
+    r.check(d, ctrl, a, b, ok, motivo)
+
+
+def reglas_certificado(r, c, fac, hay, tipo="NALADISA"):
+    m = CERT_MAP[tipo]
+    d = lbl(m["titulo"], cert_fnum(c))
     ctrls = ["Exportador: razón social", "Exportador: dirección", "Importador: razón social", "Importador: dirección",
-             "Denominación vs Factura", "Peso o cantidad vs Factura", "Valor FOB vs Factura",
-             "Declaración: número de factura", "Declaración: fecha de factura"]
+             m["l_desc"], m["l_cant"], m["l_valor"], m["l_fnum"], m["l_ffecha"]]
     if fac is None:
         sin_factura(r, d, ctrls, hay, None)
         return
-    r.check(d, ctrls[0], c.get("exportador_razon_social"), fac.get("vendedor_razon_social"),
-            name_match(c.get("exportador_razon_social"), fac.get("vendedor_razon_social")),
+    r.check(d, ctrls[0], c.get(m["exp_n"]), fac.get("vendedor_razon_social"),
+            name_match(c.get(m["exp_n"]), fac.get("vendedor_razon_social")),
             "La razón social del exportador no coincide con el vendedor de la factura.")
-    ok, _ = desc_match(c.get("exportador_direccion"), fac.get("vendedor_direccion"), 0.6)
-    r.check(d, ctrls[1], c.get("exportador_direccion"), fac.get("vendedor_direccion"), ok,
-            "La dirección del exportador no coincide con la de la factura. Revisar.")
-    r.check(d, ctrls[2], c.get("importador_razon_social"), fac.get("comprador_razon_social"),
-            name_match(c.get("importador_razon_social"), fac.get("comprador_razon_social")),
+    dir_check(r, d, ctrls[1], c.get(m["exp_d"]), fac.get("vendedor_direccion"), "La dirección del exportador no coincide con la de la factura. Revisar.")
+    r.check(d, ctrls[2], c.get(m["imp_n"]), fac.get("comprador_razon_social"),
+            name_match(c.get(m["imp_n"]), fac.get("comprador_razon_social")),
             "La razón social del importador no coincide con el comprador de la factura.")
-    ok, _ = desc_match(c.get("importador_direccion"), fac.get("comprador_direccion"), 0.6)
-    r.check(d, ctrls[3], c.get("importador_direccion"), fac.get("comprador_direccion"), ok,
-            "La dirección del importador no coincide con la de la factura. Revisar.")
-    ok, mot = desc_check(c.get("denominacion_mercaderias"), fac.get("descripcion_producto"))
-    r.check(d, ctrls[4], c.get("denominacion_mercaderias"), fac.get("descripcion_producto"), ok, mot)
-    pc = pick_num(c.get("peso_o_cantidad"))
+    dir_check(r, d, ctrls[3], c.get(m["imp_d"]), fac.get("comprador_direccion"), "La dirección del importador no coincide con la de la factura. Revisar.")
+    ok, mot = desc_check(c.get(m["desc"]), fac.get("descripcion_producto"))
+    r.check(d, ctrls[4], c.get(m["desc"]), fac.get("descripcion_producto"), ok, mot)
     cands = [x for k in ("cantidad", "peso_bruto_kg", "peso_neto_kg") for x in num_cands(fac.get(k))]
-    if pc is None or not cands:
-        r.err(d, ctrls[5], c.get("peso_o_cantidad"), "", "No se pudo comparar peso/cantidad (dato ilegible o ausente). Revisar.")
+    if not num_cands(c.get(m["cant"])) or not cands:
+        r.err(d, ctrls[5], c.get(m["cant"]), "", "No se pudo comparar peso/cantidad (dato ilegible o ausente). Revisar.")
     else:
-        r.check(d, ctrls[5], pc, " / ".join(str(x) for x in cands), eq_num(c.get("peso_o_cantidad"), cands[0]) or any(eq_num(c.get("peso_o_cantidad"), x) for x in cands),
+        r.check(d, ctrls[5], c.get(m["cant"]), " / ".join(str(x) for x in cands), any(eq_num(c.get(m["cant"]), x) for x in cands),
                 "El peso/cantidad no coincide con la factura.")
-    fob, tot = pick_num(c.get("valor_fob")), pick_num(fac.get("valor_total"))
-    if fob is None or tot is None:
-        r.err(d, ctrls[6], c.get("valor_fob"), fac.get("valor_total"), "No se pudo comparar el valor FOB (dato ilegible o ausente). Revisar.")
+    vals = [x for k in ("valor_total", "valor_mercaderia") for x in num_cands(fac.get(k))]
+    if not num_cands(c.get(m["valor"])) or not vals:
+        r.err(d, ctrls[6], c.get(m["valor"]), fac.get("valor_total"), "No se pudo comparar el valor (dato ilegible o ausente). Revisar.")
     else:
-        r.check(d, ctrls[6], fob, tot, num_equal(fob, tot, rel=0.0005, abs_tol=0.01),
-                f"El valor FOB ({fob:,.2f}) no coincide con el total de la factura ({tot:,.2f}).")
-    if not c.get("declaracion_factura_numero"):
-        r.err(d, ctrls[7], "", fac.get("numero_factura"), "La declaración de origen no detalla número de factura.")
+        r.check(d, ctrls[6], c.get(m["valor"]), " / ".join(f"{x:,.2f}" for x in vals),
+                any(eq_num(c.get(m["valor"]), x, rel=0.0005, abs_tol=0.01) for x in vals),
+                f"El valor del certificado ({c.get(m['valor'])}) no coincide con el de la factura ({', '.join(f'{x:,.2f}' for x in vals)}).")
+    if not cert_fnum(c):
+        r.err(d, ctrls[7], "", fac.get("numero_factura"), "El certificado no detalla número de factura.")
     else:
-        r.check(d, ctrls[7], c.get("declaracion_factura_numero"), fac.get("numero_factura"),
-                id_match(c.get("declaracion_factura_numero"), fac.get("numero_factura")),
-                "El número de factura de la declaración no coincide con la factura.")
-    fc, ff = parse_date(c.get("declaracion_factura_fecha")), parse_date(fac.get("fecha_factura"))
+        r.check(d, ctrls[7], cert_fnum(c), fac.get("numero_factura"), id_match(cert_fnum(c), fac.get("numero_factura")),
+                "El número de factura del certificado no coincide con la factura.")
+    fc, ff = parse_date(c.get(m["ffecha"])), parse_date(fac.get("fecha_factura"))
     if fc is None or ff is None:
-        r.err(d, ctrls[8], c.get("declaracion_factura_fecha"), fac.get("fecha_factura"),
-              "No se pudo leer la fecha de factura en la declaración o en la factura. Revisar.")
+        r.err(d, ctrls[8], c.get(m["ffecha"]), fac.get("fecha_factura"), "No se pudo leer la fecha de factura en el certificado o en la factura. Revisar.")
     else:
-        r.check(d, ctrls[8], f"{fc:%d/%m/%Y}", f"{ff:%d/%m/%Y}", fc == ff, "La fecha de factura de la declaración no coincide con la factura.")
+        r.check(d, ctrls[8], f"{fc:%d/%m/%Y}", f"{ff:%d/%m/%Y}", fc == ff, "La fecha de factura del certificado no coincide con la factura.")
 
 
-def ejecutar_controles(modo, ext):
+MONEDAS = {"USD": ("USD", "US", "DOLAR", "DOLLAR", "DOLARES", "DOLLARS"), "EUR": ("EUR", "EURO", "EUROS"), "ARS": ("ARS", "PESO", "PESOS")}
+
+
+def moneda_norm(v):
+    toks = set(norm(v).split())
+    for k, vs in MONEDAS.items():
+        if toks & set(vs):
+            return k
+    return norm(v)
+
+
+def incoterm_de(v):
+    t = norm(v).split()
+    return next((x for x in INCOTERMS if x in t), "")
+
+
+def sumar(docs, key, facs_ref=None):
+    return sum(pick_num(d.get(key)) or 0 for d in docs)
+
+
+def reglas_transporte_terrestre(r, crt, facs, packs):
+    d = DOCS["transporte"] + " (CRT)"
+    for campo, p in (("Destinatario (campo 4)", "destinatario"), ("Consignatario (campo 6)", "consignatario"), ("Notificar a (campo 9)", "notificar")):
+        es_consignatario_ok(r, f"{d} / {campo}", crt.get(p + "_razon_social"), crt.get(p + "_cuit"), crt.get(p + "_direccion"), exigir_dir=True)
+    # Pesos vs packing
+    if not packs:
+        r.na(d, "Peso bruto vs Packing List", "No verificable: falta el Packing List.")
+        r.na(d, "Peso neto vs Packing List", "No verificable: falta el Packing List.")
+    else:
+        for lab, kc, kp in (("Peso bruto", "peso_bruto_kg", "peso_bruto_kg"), ("Peso neto", "peso_neto_kg", "peso_neto_kg")):
+            a = pick_num(crt.get(kc), sumar(packs, kp) or None)
+            if lab == "Peso neto" and a is None:
+                r.na(d, "Peso neto vs Packing List", "El CRT no detalla peso neto (no es obligatorio).")
+                continue
+            b = sumar(packs, kp)
+            if a is None or not b:
+                r.err(d, f"{lab} vs Packing List", crt.get(kc), b or "", "No se pudo comparar (dato ilegible o ausente en CRT o Packing). Revisar.")
+            else:
+                r.check(d, f"{lab} vs Packing List", a, b, num_equal(a, b), f"El {lab.lower()} del CRT ({a:,.2f}) no coincide con el packing ({b:,.2f}).")
+    # Campo 11: descripción (factura y packing) + NCM
+    for f in facs:
+        ok, mot = desc_check(crt.get("descripcion_mercaderia"), f.get("descripcion_producto"))
+        r.check(d, f"Descripción vs Factura {f.get('numero_factura')}", crt.get("descripcion_mercaderia"), f.get("descripcion_producto"), ok, mot)
+    for p in packs:
+        ok, mot = desc_check(crt.get("descripcion_mercaderia"), p.get("descripcion_producto"))
+        r.check(d, f"Descripción vs Packing {p.get('numero_packing') or ''}".strip(), crt.get("descripcion_mercaderia"), p.get("descripcion_producto"), ok, mot)
+    r.check(d, "NCM detallado", crt.get("ncm"), "Debe figurar", bool(re.search(r"\d{4}\.?\d{2}", str(crt.get("ncm") or ""))), "El CRT no detalla número de NCM.")
+    # Campo 14
+    if not facs:
+        for c in ("Incoterm vs Factura", "Moneda vs Factura", "Valor vs Factura"):
+            r.na(d, c, "No verificable: falta la Factura.")
+        return
+    incs = {incoterm_de(f.get("incoterm")) for f in facs} - {""}
+    r.check(d, "Incoterm (campo 14) vs Factura", crt.get("incoterm"), ", ".join(sorted(incs)), incoterm_de(crt.get("incoterm")) in incs and bool(incs),
+            "El incoterm del CRT no coincide con el de la factura.")
+    mons = {moneda_norm(f.get("moneda")) for f in facs}
+    r.check(d, "Moneda (campo 14) vs Factura", crt.get("moneda"), ", ".join(sorted(mons)), moneda_norm(crt.get("moneda")) in mons,
+            "La moneda del CRT no coincide con la de la factura.")
+    tot = sum(pick_num(f.get("valor_total")) or 0 for f in facs)
+    v = pick_num(crt.get("valor"), tot or None)
+    if v is None or not tot:
+        r.err(d, "Valor (campo 14) vs Factura", crt.get("valor"), tot or "", "No se pudo comparar el valor (dato ilegible o ausente). Revisar.")
+    else:
+        r.check(d, "Valor (campo 14) vs Factura", v, tot, num_equal(v, tot, rel=0.0005, abs_tol=0.01),
+                f"El valor del CRT ({v:,.2f}) no coincide con el total de la factura ({tot:,.2f}).")
+
+
+def reglas_transporte_aereo(r, awb, facs, packs):
+    d = DOCS["transporte"] + " (Guía aérea)"
+    es_consignatario_ok(r, d, awb.get("consignee_razon_social"), awb.get("consignee_cuit"), awb.get("consignee_direccion"),
+                        exigir_dir=True, texto=awb.get("_texto"))
+    if not facs:
+        r.na(d, "Incoterm vs Factura", "No verificable: falta la Factura.")
+    else:
+        incs = {incoterm_de(f.get("incoterm")) for f in facs} - {""}
+        r.check(d, "Incoterm (Optional Shipping Information) vs Factura", awb.get("incoterm"), ", ".join(sorted(incs)),
+                incoterm_de(awb.get("incoterm")) in incs and bool(incs), "El incoterm de la guía no coincide con el de la factura.")
+    if not packs:
+        r.na(d, "No. of Pieces vs Packing List", "No verificable: falta el Packing List.")
+        r.na(d, "Gross Weight vs Packing List", "No verificable: falta el Packing List.")
+    else:
+        bultos, pz = sumar(packs, "bultos_total"), pick_num(awb.get("piezas"))
+        if not bultos or pz is None:
+            r.err(d, "No. of Pieces vs Packing List", awb.get("piezas"), bultos or "", "No se pudo comparar la cantidad de bultos (dato ilegible o ausente). Revisar.")
+        else:
+            r.check(d, "No. of Pieces vs Packing List", pz, bultos, abs(pz - bultos) < 0.5, f"La guía indica {pz:g} bultos y el packing {bultos:g}.")
+        b = sumar(packs, "peso_bruto_kg")
+        a = pick_num(awb.get("gross_weight_kg"), b or None)
+        if a is None or not b:
+            r.err(d, "Gross Weight vs Packing List", awb.get("gross_weight_kg"), b or "", "No se pudo comparar el peso (dato ilegible o ausente). Revisar.")
+        else:
+            r.check(d, "Gross Weight vs Packing List", a, b, num_equal(a, b), f"El gross weight de la guía ({a:,.2f}) no coincide con el packing ({b:,.2f}).")
+    nat = " ".join(str(x or "") for x in (awb.get("naturaleza_mercaderia"), awb.get("po")))
+    for f in facs:
+        r.check(d, f"PO {f.get('po')} en Nature and Quantity of Goods", awb.get("po"), f.get("po"),
+                bool(f.get("po")) and alnum(f.get("po")) in alnum(nat), "No figura la PO de la factura en Nature and Quantity of Goods.")
+        ok, mot = desc_check(awb.get("naturaleza_mercaderia"), f.get("descripcion_producto"))
+        r.check(d, f"Descripción vs Factura {f.get('numero_factura')}", awb.get("naturaleza_mercaderia"), f.get("descripcion_producto"), ok,
+                mot or "")
+    r.check(d, "PA o NCM detallado", awb.get("ncm"), "Debe figurar", bool(re.search(r"\d{4}", str(awb.get("ncm") or ""))), "La guía no detalla PA o NCM.")
+
+
+TRANSPORT_RULES["Aéreo"] = ("transporte_aereo", reglas_transporte_aereo)
+TRANSPORT_RULES["Terrestre"] = ("transporte_terrestre", reglas_transporte_terrestre)
+
+
+def ejecutar_controles(modo, ext, tipo_cert="NALADISA"):
     """ext: {'transporte': dict|None, 'factura': [..], 'packing': [..], 'coa': [..], 'certificado': [..]}"""
     r = Resultados()
     facs, packs = ext.get("factura") or [], ext.get("packing") or []
@@ -527,41 +744,70 @@ def ejecutar_controles(modo, ext):
     for f in facs:
         reglas_factura(r, f)
 
-    for key, fn in (("packing", reglas_packing), ("coa", reglas_coa), ("certificado", reglas_certificado_naladisa)):
+    def coincide(key, x, f):
+        if key == "certificado":
+            return id_match(cert_fnum(x), f.get("numero_factura"))
+        if key == "packing":
+            return id_match(x.get("po"), f.get("po")) or id_match(x.get("numero_factura"), f.get("numero_factura"))
+        return id_match(x.get("po"), f.get("po")) or bool(key == "coa" and x.get("descripcion_producto") and
+                                                           desc_match(x["descripcion_producto"], f.get("descripcion_producto"), 0.8)[0])
+
+    for key in ("packing", "coa", "certificado"):
         docs = ext.get(key) or []
         if not docs:
             r.na(DOCS[key], "Documento", "Documento no cargado.")
             continue
         for x in docs:
-            if key == "certificado":
-                fac = buscar_factura(facs, numero=x.get("declaracion_factura_numero")) or (facs[0] if len(facs) == 1 else None)
+            fac = next((f for f in facs if coincide(key, x, f)), None) or (facs[0] if len(facs) == 1 else None)
+            if key == "packing":
+                reglas_packing(r, x, fac, hay)
+            elif key == "coa":
+                reglas_coa(r, x, fac, hay)
             else:
-                fac = buscar_factura(facs, po=x.get("po"))
-                if fac is None and key == "coa" and x.get("descripcion_producto"):
-                    fac = next((f for f in facs if desc_match(x["descripcion_producto"], f.get("descripcion_producto"), 0.8)[0]), None)
-            fn(r, x, fac, hay)
-        # facturas sin su documento
+                reglas_certificado(r, x, fac, hay, tipo_cert)
         for f in facs:
-            if key == "certificado":
-                cubierta = any(buscar_factura([f], numero=x.get("declaracion_factura_numero")) or len(facs) == 1 for x in docs)
-            else:
-                cubierta = any(id_match(x.get("po"), f.get("po")) for x in docs) or (
-                    key == "coa" and any(x.get("descripcion_producto") and desc_match(x["descripcion_producto"], f.get("descripcion_producto"), 0.8)[0] for x in docs))
-            if not cubierta:
-                r.na(lbl(DOCS[key], f"de factura {f.get('numero_factura')}"), "Documento", f"No cargado: falta {DOCS[key]} de la factura {f.get('numero_factura')} (PO {f.get('po')}).")
+            if not any(coincide(key, x, f) for x in docs) and len(facs) > 1:
+                r.na(lbl(DOCS[key], f"de factura {f.get('numero_factura')}"), "Documento",
+                     f"No cargado: falta {DOCS[key]} de la factura {f.get('numero_factura')} (PO {f.get('po')}).")
+
+    # Adicional: NCM del CRT vs certificado
+    if modo == "Terrestre" and t and ext.get("certificado"):
+        for c in ext["certificado"]:
+            if t.get("ncm") and c.get("ncm"):
+                r.check("Documento de transporte (CRT) vs Certificado", "NCM CRT vs Certificado (adicional)", t.get("ncm"), c.get("ncm"),
+                        digits(t.get("ncm"))[:8] == digits(c.get("ncm"))[:8], "La NCM del CRT no coincide con la del certificado de origen.")
     return r.filas
 
 
 # ----------------------------------------------------------------------------
 # Lectura de PDF e IA
 # ----------------------------------------------------------------------------
+def _mala_calidad(txt):
+    lineas = [l for l in txt.split("\n") if l.strip()]
+    if not lineas:
+        return True
+    cortas = sum(len(l.strip()) <= 2 for l in lineas) / len(lineas)  # texto vertical: una letra por renglón
+    return sum(len(l) for l in lineas) / len(lineas) < 8 or cortas > 0.15 or txt.count(" ") / max(len(txt), 1) < 0.10
+
+
 def pdf_a_texto(archivo):
     import pdfplumber
-    partes = []
-    with pdfplumber.open(io.BytesIO(archivo.getvalue())) as pdf:
-        for pg in pdf.pages:
-            partes.append(pg.extract_text() or "")
-    txt = "\n".join(partes).strip()
+    data = archivo.getvalue()
+    txt = ""
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            txt = "\n".join((pg.extract_text() or "") for pg in pdf.pages).strip()
+    except Exception:
+        pass
+    if _mala_calidad(txt):  # texto roto (palabras pegadas / caracteres verticales): probar otro motor
+        try:
+            import pypdfium2 as pdfium
+            doc = pdfium.PdfDocument(data)
+            alt = "\n".join(p.get_textpage().get_text_bounded() for p in doc).strip()
+            if alt and not _mala_calidad(alt):
+                txt = alt
+        except Exception:
+            pass
     if len(txt) > 15000:
         txt = txt[:9000] + "\n[...]\n" + txt[-6000:]
     return txt
@@ -709,16 +955,16 @@ def main():
     st.title("📑 Corrector de documentos Coca-Cola")
     st.caption("Subí los documentos de la operación (no hace falta que estén los cinco). La IA lee los PDF y las reglas se aplican en Python.")
 
-    c1, c2 = st.columns(2)
+    c1, c2, c3 = st.columns(3)
     referencia = c1.text_input("Referencia de la operación *", placeholder="Ej: IM-2026-123")
     modo = c2.selectbox("Modo de transporte *", ["Marítimo", "Aéreo", "Terrestre"])
-    if modo not in TRANSPORT_RULES:
-        st.warning(f"Lógica de transporte para **{modo}** pendiente: se controlan los demás documentos y el de transporte queda como 'Lógica pendiente'.")
-    st.info("Certificado de origen: hoy solo **NALADISA**. (Mercosur: pendiente.)")
+    tipo_cert = c3.selectbox("Tipo de certificado de origen *", ["NALADISA", "Mercosur"])
 
     archivos = {}
     cols = st.columns(5)
     for col, (key, nombre) in zip(cols, DOCS.items()):
+        if key == "transporte":
+            nombre = {"Marítimo": "BL", "Aéreo": "Guía aérea", "Terrestre": "CRT"}[modo]
         multiple = key != "transporte"
         archivos[key] = col.file_uploader(nombre + (" (varios)" if multiple else ""), type=["pdf"], key=key,
                                           accept_multiple_files=multiple)
@@ -738,10 +984,9 @@ def main():
                 for arch in lista:
                     skey = key
                     if key == "transporte":
-                        if modo not in TRANSPORT_RULES:
-                            datos_doc.append({})
-                            continue
                         skey = TRANSPORT_RULES[modo][0]
+                    elif key == "certificado" and tipo_cert == "Mercosur":
+                        skey = "certificado_mercosur"
                     try:
                         texto = pdf_a_texto(arch)
                         if len(texto) < 30:
@@ -756,7 +1001,7 @@ def main():
                                          "Esperado / Referencia": "", "Resultado": ERR,
                                          "Motivo": f"NO SE PUDO LEER, volver a analizar. Los controles que dependen de este archivo pueden aparecer mal. ({str(e)[:120]})"})
                 extraidos[key] = (datos_doc[0] if datos_doc else None) if key == "transporte" else datos_doc
-        filas = fallidos + ejecutar_controles(modo, extraidos)
+        filas = fallidos + ejecutar_controles(modo, extraidos, tipo_cert)
         st.session_state["res"] = (filas, extraidos, referencia.strip(), modo, avisos)
 
     if "res" in st.session_state:
